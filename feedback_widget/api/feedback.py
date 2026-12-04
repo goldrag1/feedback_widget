@@ -42,6 +42,24 @@ from feedback_widget.chu_ky import chu_ky as _tinh_chu_ky
 from feedback_widget.chu_ky import dau_hieu as _tinh_dau_hieu
 
 
+def _chu_tro(text, tran: int) -> str:
+    """Chữ của phần tử được trỏ, thành VĂN BẢN THƯỜNG vừa cột `tran` ký tự.
+
+    Vì sao: chữ trỏ có thể mang thẻ html (ducan 03/12: trỏ vào một ghi vết chứa <br><i><b>).
+    Cắt ở 200 để lại thẻ hở, rồi bộ lọc XSS của Frappe (Data có '<') đóng thẻ hộ ⇒ 200+ ký
+    tự ⇒ MySQL 1406 ⇒ MẤT CẢ góp ý, người gửi không biết. Gỡ thẻ + giải thực thể, rồi thay
+    '<' '>' còn sót để bộ lọc không có gì để nở thêm.
+    """
+    import re
+
+    from frappe.utils.html_utils import unescape_html
+
+    # Thẻ → dấu cách (strip_html dán "TAY.<br>Các" thành "TAY.Các").
+    van = unescape_html(re.sub(r"<[^>]*>", " ", str(text or "")))
+    van = " ".join(van.replace("<", "‹").replace(">", "›").split())
+    return van[:tran]
+
+
 def _gop_danh_sach(cu: str, moi: str, tran: int = 500) -> str:
     """Gộp một tên vào danh sách phân tách bằng '; ', không trùng, không tràn cột.
 
@@ -276,7 +294,7 @@ def collect(**kwargs):
         "tag_type": tags.get("type") or None,
         "tag_severity": tags.get("severity") or None,
         "pointed_selector": (pe.get("selector") or "")[:600] or None,
-        "pointed_text": (pe.get("text") or "")[:200] or None,
+        "pointed_text": _chu_tro(pe.get("text"), 200) or None,
         "pointed_element": json.dumps(pe_list if len(pe_list) > 1 else pe, ensure_ascii=False) if pe_list else None,
         "url": (ctx.get("url") or "")[:500] or None,
         "user_agent": entry.get("user_agent") or None,
