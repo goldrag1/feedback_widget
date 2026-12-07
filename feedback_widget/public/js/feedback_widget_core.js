@@ -2115,10 +2115,23 @@ body.fbw-picking, body.fbw-picking * { cursor: crosshair !important; }
         this.report({ kind: 'loi', message: m + ' @ ' + String((e && e.filename) || '').slice(-80) + ':' + ((e && e.lineno) | 0) });
       });
       window.addEventListener('unhandledrejection', (e) => {
-        const m = this._moTaLyDo(e && e.reason);
+        const r = e && e.reason;
+        const m = this._moTaLyDo(r);
         if (!m || this._laTiengOnTrinhDuyetNhung(m, '')) return;
-        this.report({ kind: 'loi', message: 'Promise: ' + m });
+        const bao = () => this.report({ kind: 'loi', message: 'Promise: ' + m });
+        // XHR bị HUỶ (readyState 0, status 0): Safari/iOS đánh trượt mọi XHR đang chạy khi
+        // trang rời đi (vd. chuyển hướng /app → /facility) — đo trên một site: 45 vé máy giả,
+        // 41 trên điện thoại. Trang còn sống sau 1,5 s thì mới là mất mạng thật; trang đã rời
+        // thì hẹn giờ không bao giờ chạy, nên không báo gì.
+        if (r && typeof r === 'object' && r.readyState === 0 && r.status === 0) {
+          if (this._dangRoiTrang) return;
+          setTimeout(() => { if (!this._dangRoiTrang) bao(); }, 1500);
+          return;
+        }
+        bao();
       });
+      window.addEventListener('pagehide', () => { this._dangRoiTrang = true; });
+      window.addEventListener('pageshow', () => { this._dangRoiTrang = false; });
     }
 
     /** Bắt câu TỪ CHỐI của máy chủ ở tầng mạng — không cần app chủ sửa gì.
